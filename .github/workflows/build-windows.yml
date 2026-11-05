@@ -1,0 +1,56 @@
+name: Build QzXLauncher (Windows)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows x64 (MSVC)
+    runs-on: windows-2022
+    env:
+      BUILD_TYPE: Release
+      CMAKE_PRESET: windows_msvc
+      BUILD_PLATFORM: official
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      # The libnbtplusplus git submodule is not part of a plain source zip, so fetch it here.
+      - name: Fetch libnbtplusplus
+        shell: bash
+        run: |
+          rm -rf libraries/libnbtplusplus
+          git clone --depth 1 https://github.com/PrismLauncher/libnbtplusplus.git libraries/libnbtplusplus
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-dependencies
+        with:
+          build-type: Release
+          artifact-name: Windows-MSVC
+          vcvars-arch: amd64
+          qt-version: 6.10.2
+
+      - name: Configure
+        shell: bash
+        run: cmake --preset "$CMAKE_PRESET"
+
+      - name: Build
+        shell: bash
+        run: cmake --build --preset "$CMAKE_PRESET" --config "$BUILD_TYPE"
+
+      - name: Install (portable folder with qzxlauncher.exe)
+        shell: bash
+        run: |
+          cmake --install build --config "$BUILD_TYPE" --prefix install
+          cmake --install build --config "$BUILD_TYPE" --prefix install --component portable
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: QzXLauncher-Windows-x64
+          path: install
